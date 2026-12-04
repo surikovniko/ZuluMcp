@@ -99,6 +99,36 @@ sealed class ToolRegistry
             {"type":"object","properties":{"sys":{"type":"integer"}},"required":["sys"],"additionalProperties":false}
             """,
             args => Model.Geometry.DeleteObject(zulu, args, log)));
+        Add(tools, new Tool(
+            "zulu_list_labels",
+            "Варианты надписей теплового слоя: имя, поля, масштаб 1:1 и ограничение роста. " +
+            "mapScale — масштаб текущего окна.",
+            """{"type":"object","properties":{},"additionalProperties":false}""",
+            _ => Model.Labels.List(zulu)));
+        Add(tools, new Tool(
+            "zulu_get_label",
+            "Один вариант надписей по id из zulu_list_labels. " +
+            "Если передан sys, в ответе положение бирки этого объекта.",
+            """
+            {"type":"object","properties":{"id":{"type":"integer"},"sys":{"type":"integer"}},"required":["id"],"additionalProperties":false}
+            """,
+            args => Model.Labels.Get(zulu, args)));
+        Add(tools, new Tool(
+            "zulu_set_label",
+            "Масштаб и видимость варианта надписей. basicScale — масштаб 1:1, с которого бирка уменьшается при отдалении карты. " +
+            "scaleLimited — не увеличивать бирку больше размера 1:1. " +
+            "minScale и maxScale — диапазон показа; null снимает границу.",
+            """
+            {"type":"object","properties":{"id":{"type":"integer"},"basicScale":{"type":"number"},"scaleLimited":{"type":"boolean"},"enable":{"type":"boolean"},"minScale":{"type":["number","null"]},"maxScale":{"type":["number","null"]}},"required":["id"],"additionalProperties":false}
+            """,
+            args => Model.Labels.Set(zulu, args, log)));
+        Add(tools, new Tool(
+            "zulu_move_label",
+            "Сдвиг бирки одного объекта. dx и dy — в единицах snapX и snapY из zulu_get_label, не в пикселях. На этом слое это GetXY, умноженный на 100.",
+            """
+            {"type":"object","properties":{"id":{"type":"integer"},"sys":{"type":"integer"},"dx":{"type":"number"},"dy":{"type":"number"}},"required":["id","sys","dx","dy"],"additionalProperties":false}
+            """,
+            args => Model.Labels.Move(zulu, args, log)));
         return new ToolRegistry(tools);
     }
 
