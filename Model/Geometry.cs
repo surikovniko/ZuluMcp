@@ -291,12 +291,11 @@ static class Geometry
 
     static void WriteNew(Layer layer, int sys, string typeName, Dictionary<string, object?>? fields)
     {
-        if (fields == null || fields.Count == 0)
-            return;
         var element = Element(layer, sys) ?? throw new Mcp.ToolError($"Нет объекта Sys {sys}.");
         var db = Semantics.Open(layer, element.get_Type().BaseID, sys, requireRow: false);
         db.EnsureBlank(sys);
-        db.Write(sys, typeName, fields);
+        if (fields != null && fields.Count > 0)
+            db.Write(sys, typeName, fields);
     }
 
     static void Note(Layer layer, Action<string> log)
@@ -431,7 +430,14 @@ static class Geometry
         {
             var db = Semantics.Open(layer, element.get_Type().BaseID, element.Key);
             var row = db.Read(element.Key);
-            return row == null ? null : db.Value(row, name);
+            try
+            {
+                return row == null ? null : db.Value(row, name);
+            }
+            finally
+            {
+                Semantics.Release(row);
+            }
         }
         catch (System.Runtime.InteropServices.COMException)
         {

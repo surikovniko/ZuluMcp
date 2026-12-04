@@ -9,7 +9,9 @@ sealed class StaQueue : NativeWindow
     const int WM_RUN = 0x8000 + 71;
     readonly int _uiThread = Environment.CurrentManagedThreadId;
     readonly ConcurrentDictionary<int, Action> _jobs = new();
+    readonly Queue<int> _deferred = new();
     int _next;
+    int _depth;
 
     public StaQueue()
     {
@@ -24,7 +26,11 @@ sealed class StaQueue : NativeWindow
     public T Invoke<T>(Func<T> work)
     {
         if (Environment.CurrentManagedThreadId == _uiThread)
-            return work();
+        {
+            T inline = default!;
+            Run(() => { inline = work(); });
+            return inline;
+        }
 
         T result = default!;
         Exception? error = null;
@@ -57,9 +63,44 @@ sealed class StaQueue : NativeWindow
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == WM_RUN && _jobs.TryRemove(m.WParam.ToInt32(), out var action))
+        {
+            // StartEdit качает очередь. Вложенную команду сюда не пускать:
+            // второй StartEdit внутри первого откатывает уже созданный объект.
+            if (_depth > 0)
+            {
+                _jobs[m.WParam.ToInt32()] = action;
+                _deferred.Enqueue(m.WParam.ToInt32());
+                return;
+            }
+            Run(action);
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    void Run(Action action)
+    {
+        _depth++;
+        try
+        {
             action();
-        else
-            base.WndProc(ref m);
+        }
+        finally
+        {
+            _depth--;
+            if (_depth == 0)
+                Drain();
+        }
+    }
+
+    void Drain()
+    {
+        while (_deferred.Count > 0)
+        {
+            int id = _deferred.Dequeue();
+            if (_jobs.TryRemove(id, out var action))
+                Run(action);
+        }
     }
 
     [DllImport("user32.dll")]

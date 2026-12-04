@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Zb;
 using ZuluLib;
@@ -6,6 +7,10 @@ namespace ZuluMcp.Model;
 
 sealed class Semantics
 {
+    // zbKeyOptions.zbkoStrings: ключи в одной строке, разделитель — перевод строки.
+    // Число 1 сюда подставлять нельзя: это zbkoBinaryFile, Zulu ищет файл, а не ключ.
+    const int ZbkoStrings = 2;
+
     readonly IZbDatabase _db;
 
     Semantics(IZbDatabase db) => _db = db;
@@ -18,7 +23,7 @@ sealed class Semantics
             if (db == null)
                 continue;
             var semantics = new Semantics(db);
-            if (!requireRow || probeSys == 0 || semantics.Read(probeSys) != null)
+            if (!requireRow || probeSys == 0 || semantics.RowExists(probeSys))
                 return semantics;
         }
 
@@ -30,8 +35,36 @@ sealed class Semantics
     {
         var ds = _db.SelectByKey(sys);
         if (ds == null || ds.Eof)
+        {
+            Release(ds);
             return null;
+        }
         return ds;
+    }
+
+    public bool RowExists(int sys)
+    {
+        var ds = Read(sys);
+        Release(ds);
+        return ds != null;
+    }
+
+    public static void Release(object? com)
+    {
+        if (com == null)
+            return;
+        try
+        {
+            while (Marshal.ReleaseComObject(com) > 0)
+            {
+            }
+        }
+        catch (COMException)
+        {
+        }
+        catch (InvalidComObjectException)
+        {
+        }
     }
 
     public object? Value(IZbDataset ds, string field)
@@ -44,32 +77,63 @@ sealed class Semantics
 
     public void EnsureBlank(int sys)
     {
-        if (Read(sys) != null)
+        if (RowExists(sys))
             return;
-        object keys = new int[] { sys };
-        if (!_db.AppendBlankByKeySet(keys, 1) || Read(sys) == null)
-            throw new Mcp.ToolError("Семантика нового объекта не создана.");
+
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            _db.AppendBlankByKeySet(sys.ToString(CultureInfo.InvariantCulture), ZbkoStrings);
+            if (RowExists(sys))
+                return;
+            if (attempt == 0)
+            {
+                try { _db.Refresh(); }
+                catch (COMException) { }
+            }
+        }
+
+        string detail = _db.LastErrorString ?? "";
+        throw new Mcp.ToolError(string.IsNullOrWhiteSpace(detail)
+            ? "Семантика нового объекта не создана."
+            : "Семантика нового объекта не создана. " + detail.Trim());
     }
 
     public IReadOnlyDictionary<string, object?> Write(
         int sys, string typeName, IReadOnlyDictionary<string, object?> fields)
     {
-        var before = Read(sys) ?? throw new Mcp.ToolError("Семантика не создана.");
-        FieldPolicy.Validate(typeName, fields, before);
+        IZbDataset? before = Read(sys) ?? throw new Mcp.ToolError("Семантика не создана.");
+        try
+        {
+            FieldPolicy.Validate(typeName, fields, before);
 
-        var names = fields.Keys.ToArray();
-        var values = names.Select(n => fields[n] ?? DBNull.Value).ToArray();
-        bool ok = _db.UpdateBaseRecord(sys, names, values, names.Length);
-        if (!ok)
-            throw new Mcp.ToolError(string.IsNullOrWhiteSpace(_db.LastErrorString)
-                ? "Запись полей не прошла."
-                : _db.LastErrorString);
+            var names = fields.Keys.ToArray();
+            var values = names.Select(n => fields[n] ?? DBNull.Value).ToArray();
+            bool ok = _db.UpdateBaseRecord(sys, names, values, names.Length);
+            if (!ok)
+                throw new Mcp.ToolError(string.IsNullOrWhiteSpace(_db.LastErrorString)
+                    ? "Запись полей не прошла."
+                    : _db.LastErrorString);
 
-        var after = Read(sys) ?? throw new Mcp.ToolError("Запись прошла, запись объекта не читается.");
-        var echo = new Dictionary<string, object?>();
-        foreach (var name in names)
-            echo[name] = Value(after, name);
-        return echo;
+            Release(before);
+            before = null;
+
+            var after = Read(sys) ?? throw new Mcp.ToolError("Запись прошла, запись объекта не читается.");
+            try
+            {
+                var echo = new Dictionary<string, object?>();
+                foreach (var name in names)
+                    echo[name] = Value(after, name);
+                return echo;
+            }
+            finally
+            {
+                Release(after);
+            }
+        }
+        finally
+        {
+            Release(before);
+        }
     }
 
     public static int IndexOf(IZbDataset ds, string field)

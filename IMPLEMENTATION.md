@@ -721,7 +721,7 @@ sealed class Semantics
 
 Объект есть на слое, а `SelectByKey` пустой: карточка возвращает геометрию и `"semantics": null`. Запись в этом случае отказывается (`семантика не создана`) и строку не добавляет. Строка без объекта в список не попадает: обходим `IElements`, а не таблицы.
 
-Новая строка появляется только вместе с новым графическим объектом. Её создаёт сам Zulu действием `add_blank`, когда отрабатывают `AddSymbol` / `AddPolyLine` / `InsertSymbol`. Если после успешного создания ключа `SelectByKey` пустой, команда один раз вызывает `AppendBlankByKeySet` для этого нового ключа и пишет исходные поля. Для давно существующего объекта без строки этот вызов запрещён.
+Новая строка появляется вместе с новым графическим объектом. `AddSymbol`, `AddPolyLine` и `InsertSymbol` сами её не гарантируют: после создания ключа команда вызывает `AppendBlankByKeySet` и только потом пишет поля. Набор ключей передаётся строкой с `zbkoStrings` (2). Вторым аргументом нельзя передавать `1`: это `zbkoBinaryFile`, Zulu открывает файл вместо ключа. `SelectByKey` после чтения отпускается (`ReleaseComObject`): открытый набор блокирует следующую вставку, и каждый второй новый объект откатывается с «Семантика нового объекта не создана». `zulu_set_fields` для объекта, у которого графика уже есть, а строки нет, создаёт пустую строку тем же вызовом и затем пишет поля. Строку без графического объекта по-прежнему не создавать.
 
 `AppendBaseRecord` и `UpdateBaseRecord` без ключа не вызывать. `ExecSQL` по слою не вызывать.
 
@@ -749,11 +749,15 @@ sealed class Semantics
 | `Kz_pod`, `Kz_obr` | коэффициент местных потерь | 1.0 без надбавки, 1.1–1.2 если местные неизвестны. Подставлять самим нельзя |
 | `Ke_con_pod`, `Ke_con_obr` | шероховатость конструкторского расчёта | миллиметры. Колонки может не быть — тогда отказ «нет поля», а не создание колонки |
 
+Для режима тепловых потерь принимаются `Zarost_pod`, `Zarost_obr`, `Texp_nad`, `Proklad`, `Norma`, `Use_pod`, `Use_obr`, `Kpoprav`, `Kpop_obr`, `Dw_pod`, `Dw_obr`, `UseNorma`, `Grunt`, `Hzal`, `Izol_pod`, `Izol_obr`, `Wizol_pod`, `Wizol_obr`, `Tex_pod`, `Tex_obr`, `S`, `Hkanal`, `Wkanal`, `Q1_pod`, `Q1_obr`. В гидравлический расчёт без теплопотерь их не подставлять.
+
 `Begin_uch` и `End_uch` в белый список не входят. Это текст имени узла, топологию держат `KeyBegin` и `KeyEnd`.
 
 ### Потребитель
 
-`Adres`, `Name`, `N_schem`, `Qo_r`, `Qsv_r`, `Qgv_sred`, `T1_r`, `T3_r`, `T2_r`, `Tvso_r`, `Hso_r`.
+Обязательные для гидравлики: `Adres`, `Name`, `N_schem`, `H_geo`, `Hzdan`, `Qo_r`, `Qsv_r`, `Qgv_sred`, `T1_r`, `T3_r`, `T2_r`, `Tvso_r`, `Hso_r`. При ненулевой вентиляции ещё `Tvsv_r`, `Tnsv_r`, `T2sv_r`, `Hsv_r`. При ненулевом ГВС ещё `Thv`, `Tgv`.
+
+Там же принимаются исходные поля регуляторов, независимого присоединения и установленного элеватора: `Njil`, `Kso`, `Ksv`, `Kgv`, `Kb`, `Tvso_n`, `Hso_zapas`, `Regul_G`, `Regul_G_kvs`, `Gso_otn_max`, `Gso_max`, `Klapan_sv`, `Regul_T`, `Regul_T_kvs`, `Kcirc`, `Hcirc`, `Hpump_gvs`, `Tcirc`, `Pmax_obr`, `Pmax_gvs`, `Nsec_so`, `Hsec_so`, `Ngr_so`, `T1to_so`, `T2r_obr`, `Nel_u`, `Dsop_u`, `Regul_H`, `Regul_H_val`, `Regul_H_kvs`. Рекомендуемые элеватор и сопло (`Nel_r`, `Dsop_r`) и шайбы из наладки не принимаются.
 
 `N_schem` — ключ справочника (`record`), целое число. Строку-подпись команда не принимает и не ищет по справочнику: в карточке уже есть и `value`, и `display`.
 
@@ -788,12 +792,30 @@ static class FieldPolicy
     {
         ["Источник"] = new[] { "Name", "T1_r", "Tnv_r", "H_ras", "H_geo", "TGraph" },
         ["Узел"] = new[] { "Name", "H_geo" },
-        ["Потребитель"] = new[] { "Adres", "Name", "N_schem", "Qo_r", "Qsv_r", "Qgv_sred",
-                      "T1_r", "T3_r", "T2_r", "Tvso_r", "Hso_r" },
+        ["Потребитель"] = new[]
+        {
+            "Adres", "Name", "N_schem", "H_geo", "Hzdan",
+            "Qo_r", "Qsv_r", "Qgv_sred", "Njil", "Kso", "Ksv", "Kgv", "Kb",
+            "T1_r", "T3_r", "T2_r", "Tvso_r", "Tvso_n", "Hso_r", "Hso_zapas",
+            "Regul_G", "Regul_G_kvs", "Gso_otn_max", "Gso_max",
+            "Klapan_sv", "Tvsv_r", "Tnsv_r", "T2sv_r", "Hsv_r",
+            "Regul_T", "Regul_T_kvs", "Kcirc", "Hcirc", "Hpump_gvs", "Tcirc", "Thv", "Tgv",
+            "Pmax_obr", "Pmax_gvs",
+            "Nsec_so", "Hsec_so", "Ngr_so", "T1to_so", "T2r_obr",
+            "Nel_u", "Dsop_u",
+            "Regul_H", "Regul_H_val", "Regul_H_kvs",
+        },
         ["Задвижка"] = new[] { "Name", "Mark_pod", "Mark_obr", "Dpod", "Dobr",
                       "Per_pod", "Per_obr", "H_geo" },
-        ["Участки"] = new[] { "L", "Dpod", "Dobr", "Ke_pod", "Ke_obr", "Kz_pod", "Kz_obr",
-                      "Ke_con_pod", "Ke_con_obr" },
+        ["Участки"] = new[]
+        {
+            "L", "Dpod", "Dobr", "Ke_pod", "Ke_obr", "Kz_pod", "Kz_obr", "Ke_con_pod", "Ke_con_obr",
+            "Zarost_pod", "Zarost_obr", "Texp_nad",
+            "Proklad", "Norma", "Use_pod", "Use_obr", "Kpoprav", "Kpop_obr",
+            "Dw_pod", "Dw_obr", "UseNorma", "Grunt", "Hzal",
+            "Izol_pod", "Izol_obr", "Wizol_pod", "Wizol_obr", "Tex_pod", "Tex_obr",
+            "S", "Hkanal", "Wkanal", "Q1_pod", "Q1_obr",
+        },
     };
 
     public static void Validate(string typeName, IReadOnlyDictionary<string, object?> fields, IZbDataset sample)

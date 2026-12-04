@@ -59,7 +59,8 @@ static class ObjectCatalog
         if (element.GraphType is not (eElemGraphType.eGraphTypeTypedSymbol or eElemGraphType.eGraphTypeTypedPolyline))
             throw new Mcp.ToolError("Для этого типа запись в первой версии не открыта.");
 
-        var db = Semantics.Open(heat.Layer, element.get_Type().BaseID, sys);
+        var db = Semantics.Open(heat.Layer, element.get_Type().BaseID, sys, requireRow: false);
+        db.EnsureBlank(sys);
         var echo = db.Write(sys, typeName, fields);
         var values = new JsonObject();
         foreach (var (name, value) in echo)
@@ -89,11 +90,18 @@ static class ObjectCatalog
 
         var db = Database(layer, element, databases);
         var ds = db?.Read(element.Key);
-        if (ds != null)
+        try
         {
-            object? name = db!.Value(ds, "Name");
-            if (name is string text && text.Length > 0)
-                row["name"] = text;
+            if (ds != null)
+            {
+                object? name = db!.Value(ds, "Name");
+                if (name is string text && text.Length > 0)
+                    row["name"] = text;
+            }
+        }
+        finally
+        {
+            Semantics.Release(ds);
         }
 
         if (typeName == "Участки")
@@ -127,7 +135,7 @@ static class ObjectCatalog
         }
 
         card["incident"] = Incident(layer, element.Key);
-        var db = Semantics.Open(layer, element.get_Type().BaseID, element.Key);
+        var db = Semantics.Open(layer, element.get_Type().BaseID, element.Key, requireRow: false);
         var ds = db.Read(element.Key);
         if (ds == null)
         {
@@ -135,22 +143,29 @@ static class ObjectCatalog
             return card;
         }
 
-        var fields = new JsonArray();
-        for (int i = 0; i < ds.FieldCount; i++)
+        try
         {
-            var info = ds.GetFieldInfo(i);
-            string name = ds.GetFieldDef(i).Name;
-            fields.Add(new JsonObject
+            var fields = new JsonArray();
+            for (int i = 0; i < ds.FieldCount; i++)
             {
-                ["name"] = name,
-                ["title"] = info.UserName ?? "",
-                ["value"] = JsonValues.FromCom(Semantics.Unwrap(ds.GetFieldValueVar(i))) ?? JsonNode.Parse("null"),
-                ["display"] = db.Display(ds, i),
-                ["writable"] = FieldPolicy.IsWritable(typeName, name, info),
-            });
+                var info = ds.GetFieldInfo(i);
+                string name = ds.GetFieldDef(i).Name;
+                fields.Add(new JsonObject
+                {
+                    ["name"] = name,
+                    ["title"] = info.UserName ?? "",
+                    ["value"] = JsonValues.FromCom(Semantics.Unwrap(ds.GetFieldValueVar(i))) ?? JsonNode.Parse("null"),
+                    ["display"] = db.Display(ds, i),
+                    ["writable"] = FieldPolicy.IsWritable(typeName, name, info),
+                });
+            }
+            card["fields"] = fields;
+            return card;
         }
-        card["fields"] = fields;
-        return card;
+        finally
+        {
+            Semantics.Release(ds);
+        }
     }
 
     static JsonArray Points(PolyLine? line)

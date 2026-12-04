@@ -8,9 +8,29 @@ static class FieldPolicy
     {
         ["Источник"] = new[] { "Name", "T1_r", "Tnv_r", "H_ras", "H_geo", "TGraph" },
         ["Узел"] = new[] { "Name", "H_geo" },
-        ["Потребитель"] = new[] { "Adres", "Name", "N_schem", "Qo_r", "Qsv_r", "Qgv_sred", "T1_r", "T3_r", "T2_r", "Tvso_r", "Hso_r" },
+        ["Потребитель"] = new[]
+        {
+            "Adres", "Name", "N_schem", "H_geo", "Hzdan",
+            "Qo_r", "Qsv_r", "Qgv_sred", "Njil", "Kso", "Ksv", "Kgv", "Kb",
+            "T1_r", "T3_r", "T2_r", "Tvso_r", "Tvso_n", "Hso_r", "Hso_zapas",
+            "Regul_G", "Regul_G_kvs", "Gso_otn_max", "Gso_max",
+            "Klapan_sv", "Tvsv_r", "Tnsv_r", "T2sv_r", "Hsv_r",
+            "Regul_T", "Regul_T_kvs", "Kcirc", "Hcirc", "Hpump_gvs", "Tcirc", "Thv", "Tgv",
+            "Pmax_obr", "Pmax_gvs",
+            "Nsec_so", "Hsec_so", "Ngr_so", "T1to_so", "T2r_obr",
+            "Nel_u", "Dsop_u",
+            "Regul_H", "Regul_H_val", "Regul_H_kvs",
+        },
         ["Задвижка"] = new[] { "Name", "Mark_pod", "Mark_obr", "Dpod", "Dobr", "Per_pod", "Per_obr", "H_geo" },
-        ["Участки"] = new[] { "L", "Dpod", "Dobr", "Ke_pod", "Ke_obr", "Kz_pod", "Kz_obr", "Ke_con_pod", "Ke_con_obr" },
+        ["Участки"] = new[]
+        {
+            "L", "Dpod", "Dobr", "Ke_pod", "Ke_obr", "Kz_pod", "Kz_obr", "Ke_con_pod", "Ke_con_obr",
+            "Zarost_pod", "Zarost_obr", "Texp_nad",
+            "Proklad", "Norma", "Use_pod", "Use_obr", "Kpoprav", "Kpop_obr",
+            "Dw_pod", "Dw_obr", "UseNorma", "Grunt", "Hzal",
+            "Izol_pod", "Izol_obr", "Wizol_pod", "Wizol_obr", "Tex_pod", "Tex_obr",
+            "S", "Hkanal", "Wkanal", "Q1_pod", "Q1_obr",
+        },
     };
 
     public static bool IsWritable(string typeName, string field, IZbFieldInfo info) =>
