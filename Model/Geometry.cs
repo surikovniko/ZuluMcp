@@ -48,6 +48,13 @@ static class Geometry
                 throw new Mcp.ToolError($"Участок {sys} создан, концы к узлам не привязались.");
 
             WriteNew(heat.Layer, sys, "Участки", fields);
+            if (fields == null || !fields.ContainsKey("L"))
+            {
+                object? length = Field(heat.Layer, Element(heat.Layer, sys), "L");
+                log(length == null
+                    ? $"участок {sys}: L пусто, слой сам длину не записал"
+                    : $"участок {sys}: L={Show(length)} проставил слой, это api");
+            }
             return new JsonObject
             {
                 ["sys"] = sys,
