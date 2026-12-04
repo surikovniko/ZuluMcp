@@ -10,7 +10,7 @@ sealed class Semantics
 
     Semantics(IZbDatabase db) => _db = db;
 
-    public static Semantics Open(Layer layer, int baseId, int probeSys)
+    public static Semantics Open(Layer layer, int baseId, int probeSys, bool requireRow = true)
     {
         foreach (var query in new[] { "Основной", "" })
         {
@@ -18,7 +18,7 @@ sealed class Semantics
             if (db == null)
                 continue;
             var semantics = new Semantics(db);
-            if (probeSys == 0 || semantics.Read(probeSys) != null)
+            if (!requireRow || probeSys == 0 || semantics.Read(probeSys) != null)
                 return semantics;
         }
 

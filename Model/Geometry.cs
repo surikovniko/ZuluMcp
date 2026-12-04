@@ -260,7 +260,10 @@ static class Geometry
         if (kept == 0)
             throw new Mcp.ToolError("ExcludeSymbol убрал оба участка и не оставил один.");
         var ends = Ends(layer, kept);
-        log($"склейка sys={kept} KeyBegin={ends.from} KeyEnd={ends.to} L={Show(Field(layer, Element(layer, kept), "L"))}");
+        object? mergedLength = Field(layer, Element(layer, kept), "L");
+        log($"склейка sys={kept} KeyBegin={ends.from} KeyEnd={ends.to} L={Show(mergedLength)}");
+        if (Number(la) is double da && Number(lb) is double db && Number(mergedLength) is double merged)
+            log(Math.Abs(merged - (da + db)) < 0.000001 ? "сумма L сошлась" : "сумма L не сошлась");
         return new JsonObject
         {
             ["sys"] = element.Key,
@@ -284,7 +287,7 @@ static class Geometry
         if (fields == null || fields.Count == 0)
             return;
         var element = Element(layer, sys) ?? throw new Mcp.ToolError($"Нет объекта Sys {sys}.");
-        var db = Semantics.Open(layer, element.get_Type().BaseID, sys);
+        var db = Semantics.Open(layer, element.get_Type().BaseID, sys, requireRow: false);
         db.EnsureBlank(sys);
         db.Write(sys, typeName, fields);
     }
@@ -431,6 +434,13 @@ static class Geometry
 
     static string Show(object? value) => value == null ? "пусто" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "пусто";
 
+    static double? Number(object? value)
+    {
+        if (value is byte or short or int or long or float or double or decimal)
+            return Convert.ToDouble(value, CultureInfo.InvariantCulture);
+        return null;
+    }
+
     static int Closest(Layer layer, double x, double y)
     {
         try
@@ -574,7 +584,8 @@ static class Geometry
             ((ILayers)map.Layers).EditLayer = layer;
             int keysBefore = ((IElementKeys)layer.ElementKeys).Count;
             int started = layer.StartEdit();
-            log($"StartEdit={started} EditState={layer.EditState}");
+            int state = layer.EditState;
+            log($"StartEdit={started} EditState={state}");
             if (started <= 0)
                 throw new Mcp.ToolError("Слой не захвачен.");
 
