@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<zuluplugin version="8.0" xmlns="http://politerm.com/schemas/zuluplugin">
+  <plugin id="ZuluMcp"
+          name="Zulu MCP"
+          description="MCP-доступ к открытой карте ZuluGIS"
+          copyright="ZuluMcp"
+          autorun="Ping">
+    <progid>ZuluMcp.Plugin</progid>
+    <clsid>{A7C3E1B4-5D28-4F0A-9C61-2B8E4D6F0A13}</clsid>
+    <commands>
+      <command id="Ping"
+               name="Zulu MCP"
+               description="Показать, что MCP слушает 127.0.0.1:8765">
+        <method name="Ping"/>
+        <categories>task</categories>
+      </command>
+    </commands>
+  </plugin>
+</zuluplugin>

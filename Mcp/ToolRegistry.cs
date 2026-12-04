@@ -1,0 +1,106 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace ZuluMcp.Mcp;
+
+sealed class Tool
+{
+    public Tool(string name, string description, string schema, Func<JsonElement, JsonNode> execute)
+    {
+        Name = name;
+        Description = description;
+        Schema = JsonNode.Parse(schema) ?? new JsonObject();
+        Execute = execute;
+    }
+
+    public string Name { get; }
+    public string Description { get; }
+    public JsonNode Schema { get; }
+    public Func<JsonElement, JsonNode> Execute { get; }
+}
+
+sealed class ToolRegistry
+{
+    readonly Dictionary<string, Tool> _tools;
+
+    ToolRegistry(Dictionary<string, Tool> tools) => _tools = tools;
+
+    public IReadOnlyCollection<Tool> All => _tools.Values;
+
+    public Tool? Find(string name) => _tools.TryGetValue(name, out var tool) ? tool : null;
+
+    public static ToolRegistry Create(Zulu.IZulu zulu, Action<string> log)
+    {
+        var tools = new Dictionary<string, Tool>(StringComparer.Ordinal);
+        Add(tools, new Tool(
+            "zulu_status",
+            "Имя открытой карты, тепловой слой, ключи его типов и версия Zulu.",
+            """{"type":"object","properties":{},"additionalProperties":false}""",
+            _ => Model.HeatLayer.Status(zulu, log)));
+        Add(tools, new Tool(
+            "zulu_list_objects",
+            "Объекты теплового слоя: Sys, тип, режим и имя. typeId можно не передавать.",
+            """
+            {"type":"object","properties":{"typeId":{"type":"integer"}},"additionalProperties":false}
+            """,
+            args => Model.ObjectCatalog.List(zulu, args)));
+        Add(tools, new Tool(
+            "zulu_get_object",
+            "Карточка одного объекта теплового слоя по Sys.",
+            """
+            {"type":"object","properties":{"sys":{"type":"integer"}},"required":["sys"],"additionalProperties":false}
+            """,
+            args => Model.ObjectCatalog.Get(zulu, args)));
+        Add(tools, new Tool(
+            "zulu_set_fields",
+            "Записать исходные поля одного объекта открытого теплового слоя по Sys. " +
+            "Диаметры Dpod и Dobr — внутренние, в метрах (0.1, не 100). " +
+            "Шероховатость Ke_* — в миллиметрах. " +
+            "N_schem — целочисленный ключ справочника, не подпись. " +
+            "Результаты расчёта команда не принимает.",
+            """
+            {"type":"object","properties":{"sys":{"type":"integer"},"fields":{"type":"object","additionalProperties":true}},"required":["sys","fields"],"additionalProperties":false}
+            """,
+            args => Model.ObjectCatalog.SetFields(zulu, args)));
+        Add(tools, new Tool(
+            "zulu_add_section",
+            "Новый участок между двумя уже стоящими узлами. " +
+            "Координаты берутся из узлов, в системе GetXY. " +
+            "Диаметры в fields — внутренние, в метрах. Шероховатость Ke_* — в миллиметрах.",
+            """
+            {"type":"object","properties":{"fromSys":{"type":"integer"},"toSys":{"type":"integer"},"mode":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["fromSys","toSys"],"additionalProperties":false}
+            """,
+            args => Model.Geometry.AddSection(zulu, args, log)));
+        Add(tools, new Tool(
+            "zulu_insert_node",
+            "Врезка узла в существующий участок. x и y — в системе координат GetXY.",
+            """
+            {"type":"object","properties":{"sectionSys":{"type":"integer"},"x":{"type":"number"},"y":{"type":"number"},"typeId":{"type":"integer"},"mode":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["sectionSys","x","y","typeId"],"additionalProperties":false}
+            """,
+            args => Model.Geometry.InsertNode(zulu, args, log)));
+        Add(tools, new Tool(
+            "zulu_add_symbol",
+            "Новая камера, потребитель или задвижка. x и y — в системе координат GetXY. Источник и участок этой командой не создаются.",
+            """
+            {"type":"object","properties":{"typeId":{"type":"integer"},"x":{"type":"number"},"y":{"type":"number"},"mode":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["typeId","x","y"],"additionalProperties":false}
+            """,
+            args => Model.Geometry.AddSymbol(zulu, args, log)));
+        Add(tools, new Tool(
+            "zulu_move_node",
+            "Перенос узла, потребителя или задвижки. x и y — новая точка в системе координат GetXY.",
+            """
+            {"type":"object","properties":{"sys":{"type":"integer"},"x":{"type":"number"},"y":{"type":"number"}},"required":["sys","x","y"],"additionalProperties":false}
+            """,
+            args => Model.Geometry.MoveNode(zulu, args, log)));
+        Add(tools, new Tool(
+            "zulu_delete_object",
+            "Удаление объекта теплового слоя по Sys.",
+            """
+            {"type":"object","properties":{"sys":{"type":"integer"}},"required":["sys"],"additionalProperties":false}
+            """,
+            args => Model.Geometry.DeleteObject(zulu, args, log)));
+        return new ToolRegistry(tools);
+    }
+
+    static void Add(Dictionary<string, Tool> tools, Tool tool) => tools.Add(tool.Name, tool);
+}

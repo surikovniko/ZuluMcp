@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableComHosting>true</EnableComHosting>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>ZuluMcp</RootNamespace>
+    <AssemblyName>ZuluMcp</AssemblyName>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Zulu.Interop.Zulu">
+      <HintPath>C:\Program Files\ZuluGIS\ReferenceAssemblies\Zulu.Interop.Zulu.dll</HintPath>
+      <EmbedInteropTypes>true</EmbedInteropTypes>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Zulu.Interop.ZuluLib">
+      <HintPath>C:\Program Files\ZuluGIS\ReferenceAssemblies\Zulu.Interop.ZuluLib.dll</HintPath>
+      <EmbedInteropTypes>true</EmbedInteropTypes>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Zulu.Interop.Zb">
+      <HintPath>C:\Program Files\ZuluGIS\ReferenceAssemblies\Zulu.Interop.Zb.dll</HintPath>
+      <EmbedInteropTypes>true</EmbedInteropTypes>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
