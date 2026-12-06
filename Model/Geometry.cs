@@ -23,7 +23,7 @@ static class Geometry
         string? modeName = OptionalString(arguments, "mode") ?? "Включен";
         var fields = OptionalFields(arguments);
 
-        var (map, heat) = Open(zulu);
+        var (map, heat) = Open(zulu, arguments);
         var from = Symbol(heat.Layer, fromSys);
         var to = Symbol(heat.Layer, toSys);
         var mode = FindMode(heat.Types["Участки"], modeName);
@@ -72,7 +72,7 @@ static class Geometry
         double y = Finite(arguments, "y");
         var fields = OptionalFields(arguments);
 
-        var (map, heat) = Open(zulu);
+        var (map, heat) = Open(zulu, arguments);
         var type = TypeById(heat, typeId);
         string typeName = type.Name.Trim();
         if (typeName is "Источник" or "Участки")
@@ -123,7 +123,7 @@ static class Geometry
         double x = Finite(arguments, "x");
         double y = Finite(arguments, "y");
 
-        var (map, heat) = Open(zulu);
+        var (map, heat) = Open(zulu, arguments);
         var element = Symbol(heat.Layer, sys);
         string typeName = element.get_Type().Name.Trim();
         if (!SymbolTypes.Contains(typeName))
@@ -167,7 +167,7 @@ static class Geometry
         int typeId = RequiredInt(arguments, "typeId");
         var fields = OptionalFields(arguments);
 
-        var (map, heat) = Open(zulu);
+        var (map, heat) = Open(zulu, arguments);
         var section = Element(heat.Layer, sectionSys)
             ?? throw new Mcp.ToolError($"Нет объекта Sys {sectionSys}.");
         if (section.get_Type().Name.Trim() != "Участки" || section.GraphType != eElemGraphType.eGraphTypeTypedPolyline)
@@ -226,7 +226,7 @@ static class Geometry
     public static JsonObject DeleteObject(Zulu.IZulu zulu, JsonElement arguments, Action<string> log)
     {
         int sys = RequiredInt(arguments, "sys");
-        var (map, heat) = Open(zulu);
+        var (map, heat) = Open(zulu, arguments);
         var element = Element(heat.Layer, sys)
             ?? throw new Mcp.ToolError($"Нет объекта Sys {sys}.");
         var fork = Fork(heat.Layer, element);
@@ -521,10 +521,10 @@ static class Geometry
         throw new Mcp.ToolError($"Нет режима «{name}».");
     }
 
-    static (MapDoc map, HeatLayer heat) Open(Zulu.IZulu zulu)
+    static (MapDoc map, HeatLayer heat) Open(Zulu.IZulu zulu, JsonElement arguments)
     {
         var map = zulu.ActiveMapDoc ?? throw new Mcp.ToolError("Нет активной карты.");
-        return (map, HeatLayer.Require(map));
+        return (map, HeatLayer.Require(map, HeatLayer.LayerName(arguments)));
     }
 
     static int RequiredInt(JsonElement arguments, string name)

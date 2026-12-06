@@ -35,13 +35,13 @@ sealed class ToolRegistry
         Add(tools, new Tool(
             "zulu_status",
             "Имя открытой карты, тепловой слой, ключи его типов и версия Zulu.",
-            """{"type":"object","properties":{},"additionalProperties":false}""",
-            _ => Model.HeatLayer.Status(zulu, log)));
+            """{"type":"object","properties":{"layer":{"type":"string"}},"additionalProperties":false}""",
+            args => Model.HeatLayer.Status(zulu, args, log)));
         Add(tools, new Tool(
             "zulu_list_objects",
             "Объекты теплового слоя: Sys, тип, режим и имя. typeId можно не передавать.",
             """
-            {"type":"object","properties":{"typeId":{"type":"integer"}},"additionalProperties":false}
+            {"type":"object","properties":{"typeId":{"type":"integer"},"layer":{"type":"string"}},"additionalProperties":false}
             """,
             args => Model.ObjectCatalog.List(zulu, args)));
         Add(tools, new Tool(
@@ -59,7 +59,7 @@ sealed class ToolRegistry
             "N_schem — целочисленный ключ справочника, не подпись. " +
             "Результаты расчёта команда не принимает.",
             """
-            {"type":"object","properties":{"sys":{"type":"integer"},"fields":{"type":"object","additionalProperties":true}},"required":["sys","fields"],"additionalProperties":false}
+            {"type":"object","properties":{"sys":{"type":"integer"},"layer":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["sys","fields"],"additionalProperties":false}
             """,
             args => Model.ObjectCatalog.SetFields(zulu, args)));
         Add(tools, new Tool(
@@ -68,28 +68,28 @@ sealed class ToolRegistry
             "Координаты берутся из узлов, в системе GetXY. " +
             "Диаметры в fields — внутренние, в метрах. Шероховатость Ke_* — в миллиметрах.",
             """
-            {"type":"object","properties":{"fromSys":{"type":"integer"},"toSys":{"type":"integer"},"mode":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["fromSys","toSys"],"additionalProperties":false}
+            {"type":"object","properties":{"fromSys":{"type":"integer"},"toSys":{"type":"integer"},"mode":{"type":"string"},"layer":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["fromSys","toSys"],"additionalProperties":false}
             """,
             args => Model.Geometry.AddSection(zulu, args, log)));
         Add(tools, new Tool(
             "zulu_insert_node",
             "Врезка узла в существующий участок. x и y — в системе координат GetXY.",
             """
-            {"type":"object","properties":{"sectionSys":{"type":"integer"},"x":{"type":"number"},"y":{"type":"number"},"typeId":{"type":"integer"},"mode":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["sectionSys","x","y","typeId"],"additionalProperties":false}
+            {"type":"object","properties":{"sectionSys":{"type":"integer"},"x":{"type":"number"},"y":{"type":"number"},"typeId":{"type":"integer"},"mode":{"type":"string"},"layer":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["sectionSys","x","y","typeId"],"additionalProperties":false}
             """,
             args => Model.Geometry.InsertNode(zulu, args, log)));
         Add(tools, new Tool(
             "zulu_add_symbol",
             "Новая камера, потребитель или задвижка. x и y — в системе координат GetXY. Источник и участок этой командой не создаются.",
             """
-            {"type":"object","properties":{"typeId":{"type":"integer"},"x":{"type":"number"},"y":{"type":"number"},"mode":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["typeId","x","y"],"additionalProperties":false}
+            {"type":"object","properties":{"typeId":{"type":"integer"},"x":{"type":"number"},"y":{"type":"number"},"mode":{"type":"string"},"layer":{"type":"string"},"fields":{"type":"object","additionalProperties":true}},"required":["typeId","x","y"],"additionalProperties":false}
             """,
             args => Model.Geometry.AddSymbol(zulu, args, log)));
         Add(tools, new Tool(
             "zulu_move_node",
             "Перенос узла, потребителя или задвижки. x и y — новая точка в системе координат GetXY.",
             """
-            {"type":"object","properties":{"sys":{"type":"integer"},"x":{"type":"number"},"y":{"type":"number"}},"required":["sys","x","y"],"additionalProperties":false}
+            {"type":"object","properties":{"sys":{"type":"integer"},"x":{"type":"number"},"y":{"type":"number"},"layer":{"type":"string"}},"required":["sys","x","y"],"additionalProperties":false}
             """,
             args => Model.Geometry.MoveNode(zulu, args, log)));
         Add(tools, new Tool(
@@ -99,6 +99,15 @@ sealed class ToolRegistry
             {"type":"object","properties":{"sys":{"type":"integer"}},"required":["sys"],"additionalProperties":false}
             """,
             args => Model.Geometry.DeleteObject(zulu, args, log)));
+        Add(tools, new Tool(
+            "zulu_delete_record",
+            "Удаление строки семантики открытого теплового слоя по Sys и typeId. " +
+            "Объект на карте не снимает. " +
+            "typeId — ключ типа слоя: Sys уникален только внутри таблицы этого типа.",
+            """
+            {"type":"object","properties":{"sys":{"type":"integer"},"typeId":{"type":"integer"},"layer":{"type":"string"}},"required":["sys","typeId"],"additionalProperties":false}
+            """,
+            args => Model.ObjectCatalog.DeleteRecord(zulu, args, log)));
         Add(tools, new Tool(
             "zulu_list_labels",
             "Варианты надписей теплового слоя: имя, поля, масштаб 1:1 и ограничение роста. " +

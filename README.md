@@ -99,6 +99,7 @@ Claude Desktop читает `%APPDATA%\Claude\claude_desktop_config.json` и п�
 | `zulu_add_symbol` | Новая камера, потребитель или задвижка |
 | `zulu_move_node` | Перенос узла, потребителя или задвижки |
 | `zulu_delete_object` | Удаление объекта по `Sys` |
+| `zulu_delete_record` | Удаление строки семантики по `Sys` и `typeId`. Объект на карте не снимает |
 | `zulu_list_labels` | Варианты надписей слоя и масштаб текущего окна |
 | `zulu_get_label` | Один вариант надписей. С `sys` — положение бирки объекта |
 | `zulu_set_label` | Масштаб 1:1, ограничение роста и диапазон показа варианта |

@@ -11,7 +11,7 @@ static class ObjectCatalog
 {
     public static JsonObject List(Zulu.IZulu zulu, JsonElement arguments)
     {
-        var heat = Open(zulu);
+        var heat = Open(zulu, arguments);
         int? typeFilter = OptionalInt(arguments, "typeId");
         var keys = (IElementKeys)heat.Layer.ElementKeys;
         var objects = new JsonArray();
@@ -38,7 +38,7 @@ static class ObjectCatalog
     public static JsonObject Get(Zulu.IZulu zulu, JsonElement arguments)
     {
         int sys = RequiredInt(arguments, "sys");
-        var heat = Open(zulu);
+        var heat = Open(zulu, arguments);
         var element = ElementOf(heat.Layer, sys)
             ?? throw new Mcp.ToolError($"Нет объекта Sys {sys}.");
         return Card(heat.Layer, element);
@@ -46,13 +46,13 @@ static class ObjectCatalog
 
     public static JsonObject SetFields(Zulu.IZulu zulu, JsonElement arguments)
     {
-        HeatLayer.RejectIfRemote(zulu);
+        HeatLayer.RejectIfRemote(zulu, arguments);
         int sys = RequiredInt(arguments, "sys");
         var fields = ReadFields(arguments);
         if (fields.Count == 0)
             throw new Mcp.ToolError("Нечего записывать.");
 
-        var heat = Open(zulu);
+        var heat = Open(zulu, arguments);
         var element = ElementOf(heat.Layer, sys)
             ?? throw new Mcp.ToolError($"Нет объекта Sys {sys}.");
         string typeName = element.get_Type().Name.Trim();
@@ -72,6 +72,32 @@ static class ObjectCatalog
             ["typeId"] = element.TypeID,
             ["written"] = fields.Count,
             ["values"] = values,
+        };
+    }
+
+    public static JsonObject DeleteRecord(Zulu.IZulu zulu, JsonElement arguments, Action<string> log)
+    {
+        HeatLayer.RejectIfRemote(zulu, arguments);
+        int sys = RequiredInt(arguments, "sys");
+        int typeId = RequiredInt(arguments, "typeId");
+        if (sys < 1)
+            throw new Mcp.ToolError("Нет записи с таким Sys.");
+
+        var heat = Open(zulu, arguments);
+        var type = TypeById(heat.Layer, typeId);
+        string typeName = type.Name.Trim();
+        int baseId = type.BaseID;
+        if (baseId == 0)
+            throw new Mcp.ToolError($"У типа «{typeName}» нет базы.");
+
+        var db = Semantics.Open(heat.Layer, baseId, sys, requireRow: false);
+        db.Delete(sys);
+        log($"DeleteBaseRecord sys={sys} typeId={typeId} «{typeName}» baseId={baseId}");
+        return new JsonObject
+        {
+            ["sys"] = sys,
+            ["typeId"] = typeId,
+            ["typeName"] = typeName,
         };
     }
 
@@ -250,6 +276,18 @@ static class ObjectCatalog
         }
     }
 
+    static ObjectType TypeById(Layer layer, int typeId)
+    {
+        var all = layer.ObjectTypes;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var type = all.GetItemByIndex(i);
+            if (type.Id == typeId)
+                return type;
+        }
+        throw new Mcp.ToolError($"Нет типа {typeId}.");
+    }
+
     static Element? ElementOf(Layer layer, int sys)
     {
         try
@@ -266,10 +304,10 @@ static class ObjectCatalog
         }
     }
 
-    static HeatLayer Open(Zulu.IZulu zulu)
+    static HeatLayer Open(Zulu.IZulu zulu, JsonElement arguments)
     {
         var map = zulu.ActiveMapDoc ?? throw new Mcp.ToolError("Нет активной карты.");
-        return HeatLayer.Require(map);
+        return HeatLayer.Require(map, HeatLayer.LayerName(arguments));
     }
 
     static string Graph(eElemGraphType graph) => graph switch

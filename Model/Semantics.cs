@@ -75,6 +75,36 @@ sealed class Semantics
 
     public string Display(IZbDataset ds, int index) => ds.get_FieldDisplayValue(index) ?? "";
 
+    public void Delete(int sys)
+    {
+        if (!RowExists(sys))
+            throw new Mcp.ToolError($"Нет записи Sys {sys}.");
+
+        bool ok;
+        try
+        {
+            // Key и поле Sys вместе: пустые Fields в справке — дополнительные условия,
+            // а не «удалить всё». Оба аргумента держат удаление на одной строке.
+            ok = _db.DeleteBaseRecord(sys, "Sys", sys);
+        }
+        catch (COMException ex)
+        {
+            string detail = _db.LastErrorString ?? "";
+            throw new Mcp.ToolError(string.IsNullOrWhiteSpace(detail) ? ex.Message : detail.Trim());
+        }
+
+        if (!ok)
+            throw new Mcp.ToolError(string.IsNullOrWhiteSpace(_db.LastErrorString)
+                ? "Запись не удалена."
+                : _db.LastErrorString.Trim());
+
+        try { _db.Refresh(); }
+        catch (COMException) { }
+
+        if (RowExists(sys))
+            throw new Mcp.ToolError("Удаление прошло, запись ещё читается.");
+    }
+
     public void EnsureBlank(int sys)
     {
         if (RowExists(sys))

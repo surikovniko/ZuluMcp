@@ -24,7 +24,7 @@ static class FieldPolicy
         ["Задвижка"] = new[] { "Name", "Mark_pod", "Mark_obr", "Dpod", "Dobr", "Per_pod", "Per_obr", "H_geo" },
         ["Участки"] = new[]
         {
-            "L", "Dpod", "Dobr", "Ke_pod", "Ke_obr", "Kz_pod", "Kz_obr", "Ke_con_pod", "Ke_con_obr",
+            "L", "Begin_uch", "End_uch", "Dpod", "Dobr", "Ke_pod", "Ke_obr", "Kz_pod", "Kz_obr", "Ke_con_pod", "Ke_con_obr",
             "Zarost_pod", "Zarost_obr", "Texp_nad",
             "Proklad", "Norma", "Use_pod", "Use_obr", "Kpoprav", "Kpop_obr",
             "Dw_pod", "Dw_obr", "UseNorma", "Grunt", "Hzal",

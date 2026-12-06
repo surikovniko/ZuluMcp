@@ -751,7 +751,7 @@ sealed class Semantics
 
 Для режима тепловых потерь принимаются `Zarost_pod`, `Zarost_obr`, `Texp_nad`, `Proklad`, `Norma`, `Use_pod`, `Use_obr`, `Kpoprav`, `Kpop_obr`, `Dw_pod`, `Dw_obr`, `UseNorma`, `Grunt`, `Hzal`, `Izol_pod`, `Izol_obr`, `Wizol_pod`, `Wizol_obr`, `Tex_pod`, `Tex_obr`, `S`, `Hkanal`, `Wkanal`, `Q1_pod`, `Q1_obr`. В гидравлический расчёт без теплопотерь их не подставлять.
 
-`Begin_uch` и `End_uch` в белый список не входят. Это текст имени узла, топологию держат `KeyBegin` и `KeyEnd`.
+`Begin_uch` и `End_uch` принимаются. Это текст: имена начала и конца из таблицы участков. Если задвижка делит участок на два, оба куска получают эти же имена. Топологию держат `KeyBegin` и `KeyEnd`.
 
 ### Потребитель
 

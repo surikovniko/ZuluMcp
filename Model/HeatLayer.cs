@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using ZuluLib;
 
@@ -20,7 +21,7 @@ sealed class HeatLayer
         Types = types;
     }
 
-    public static JsonObject Status(Zulu.IZulu zulu, Action<string> log)
+    public static JsonObject Status(Zulu.IZulu zulu, JsonElement arguments, Action<string> log)
     {
         var map = zulu.ActiveMapDoc
             ?? throw new Mcp.ToolError("Нет активной карты.");
@@ -29,7 +30,7 @@ sealed class HeatLayer
         foreach (var layer in Enumerate(map.Layers))
             log($"слой «{layer.UserName}» / «{layer.Name}», тип {layer.Type}");
 
-        var heat = Require(map);
+        var heat = Require(map, LayerName(arguments));
         Journal(heat, log);
 
         var types = new JsonArray();
@@ -56,33 +57,71 @@ sealed class HeatLayer
         };
     }
 
-    public static void RejectIfRemote(Zulu.IZulu zulu)
+    public static void RejectIfRemote(Zulu.IZulu zulu, JsonElement arguments)
     {
         var map = zulu.ActiveMapDoc
             ?? throw new Mcp.ToolError("Нет активной карты.");
-        var heat = Require(map);
+        var heat = Require(map, LayerName(arguments));
         if (heat.Layer.IsRemote())
             throw new Mcp.ToolError("серверный слой этой версией не редактируется");
     }
 
-    public static HeatLayer Require(MapDoc map)
+    public static string? LayerName(JsonElement arguments)
     {
-        HeatLayer? matched = null;
+        if (arguments.ValueKind != JsonValueKind.Object
+            || !arguments.TryGetProperty("layer", out var value)
+            || value.ValueKind != JsonValueKind.String)
+            return null;
+        string? text = value.GetString();
+        return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    }
+
+    public static HeatLayer Require(MapDoc map, string? layerName = null)
+    {
+        var found = new List<HeatLayer>();
         foreach (var layer in Enumerate(map.Layers))
         {
             if (!TryRead(layer, out var types))
                 continue;
-            if (matched != null)
-                throw new Mcp.ToolError(
-                    "На карте больше одного теплового слоя. Оставьте активным один.");
-            matched = new HeatLayer(layer, types);
+            found.Add(new HeatLayer(layer, types));
         }
 
-        if (matched == null)
+        if (found.Count == 0)
             throw new Mcp.ToolError("На активной карте нет теплового слоя. Ничего не изменено.");
+        if (found.Count == 1)
+            return found[0];
 
-        return matched;
+        if (!string.IsNullOrWhiteSpace(layerName))
+        {
+            var named = found.Where(heat => IsNamed(heat.Layer, layerName)).ToList();
+            if (named.Count == 1)
+                return named[0];
+            throw new Mcp.ToolError(
+                named.Count == 0
+                    ? $"Нет теплового слоя «{layerName}». " + Names(found)
+                    : $"Имя «{layerName}» подходит нескольким слоям. " + Names(found));
+        }
+
+        var active = found.Where(heat => heat.Layer.Active).ToList();
+        if (active.Count == 1)
+            return active[0];
+
+        throw new Mcp.ToolError(
+            "На карте больше одного теплового слоя. Передайте layer. " + Names(found));
     }
+
+    static bool IsNamed(Layer layer, string wanted)
+    {
+        if (string.Equals(layer.UserName?.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (string.Equals(layer.BaseName?.Trim(), wanted, StringComparison.OrdinalIgnoreCase))
+            return true;
+        string file = Path.GetFileNameWithoutExtension(layer.Name ?? "");
+        return string.Equals(file, wanted, StringComparison.OrdinalIgnoreCase);
+    }
+
+    static string Names(List<HeatLayer> found) =>
+        "Слои: " + string.Join(", ", found.Select(heat => heat.Layer.UserName));
 
     static void Journal(HeatLayer heat, Action<string> log)
     {
