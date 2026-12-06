@@ -52,6 +52,16 @@ sealed class ToolRegistry
             """,
             args => Model.ObjectCatalog.Get(zulu, args)));
         Add(tools, new Tool(
+            "zulu_get_geo",
+            "Широта и долгота объекта по Sys, в градусах. " +
+            "Точка GetXY переводится системой координат слоя. " +
+            "lat — широта, lon — долгота. " +
+            "У участка в ответе каждая вершина.",
+            """
+            {"type":"object","properties":{"sys":{"type":"integer"},"layer":{"type":"string"}},"required":["sys"],"additionalProperties":false}
+            """,
+            args => Model.ObjectCatalog.GetGeo(zulu, args)));
+        Add(tools, new Tool(
             "zulu_set_fields",
             "Записать исходные поля одного объекта открытого теплового слоя по Sys. " +
             "Диаметры Dpod и Dobr — внутренние, в метрах (0.1, не 100). " +

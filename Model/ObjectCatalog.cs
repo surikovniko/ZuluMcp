@@ -44,6 +44,63 @@ static class ObjectCatalog
         return Card(heat.Layer, element);
     }
 
+    public static JsonObject GetGeo(Zulu.IZulu zulu, JsonElement arguments)
+    {
+        int sys = RequiredInt(arguments, "sys");
+        var map = zulu.ActiveMapDoc ?? throw new Mcp.ToolError("Нет активной карты.");
+        var heat = HeatLayer.Require(map, HeatLayer.LayerName(arguments));
+        var element = ElementOf(heat.Layer, sys)
+            ?? throw new Mcp.ToolError($"Нет объекта Sys {sys}.");
+        var (crs, crsFrom) = CrsOf(heat.Layer, map);
+
+        var card = new JsonObject
+        {
+            ["sys"] = element.Key,
+            ["typeId"] = element.TypeID,
+            ["typeName"] = element.get_Type().Name.Trim(),
+            ["graph"] = Graph(element.GraphType),
+            ["crs"] = crsFrom,
+            ["projection"] = crs.ProjectionType.ToString(),
+        };
+
+        if (element.GraphType == eElemGraphType.eGraphTypeTypedSymbol)
+        {
+            element.GetXY(out double x, out double y);
+            var (lat, lon) = Degrees(crs, x, y);
+            card["x"] = x;
+            card["y"] = y;
+            card["lat"] = lat;
+            card["lon"] = lon;
+            return card;
+        }
+
+        if (element.GraphType == eElemGraphType.eGraphTypeTypedPolyline)
+        {
+            var line = element.PolyLine;
+            var points = new JsonArray();
+            if (line != null)
+            {
+                for (int i = 1; i <= line.NumTops; i++)
+                {
+                    double x = line.GetX(i);
+                    double y = line.GetY(i);
+                    var (lat, lon) = Degrees(crs, x, y);
+                    points.Add(new JsonObject
+                    {
+                        ["x"] = x,
+                        ["y"] = y,
+                        ["lat"] = lat,
+                        ["lon"] = lon,
+                    });
+                }
+            }
+            card["points"] = points;
+            return card;
+        }
+
+        throw new Mcp.ToolError("Для этого типа географические координаты не читаются.");
+    }
+
     public static JsonObject SetFields(Zulu.IZulu zulu, JsonElement arguments)
     {
         HeatLayer.RejectIfRemote(zulu, arguments);
@@ -302,6 +359,37 @@ static class ObjectCatalog
         {
             return null;
         }
+    }
+
+    static (CRS crs, string from) CrsOf(Layer layer, MapDoc map)
+    {
+        var own = layer.GetCRS();
+        if (own.ProjectionType != eProjectionType.eProjPlan)
+            return (own, "layer");
+        var mapCrs = map.GetCRS();
+        if (mapCrs.ProjectionType != eProjectionType.eProjPlan)
+            return (mapCrs, "map");
+        throw new Mcp.ToolError("У слоя и карты нет системы координат, широту и долготу посчитать нельзя.");
+    }
+
+    static (double lat, double lon) Degrees(CRS crs, double x, double y)
+    {
+        if (crs.ProjectionType is eProjectionType.eProjLatLon or eProjectionType.eProjLatLonGlobular)
+            return (x, y);
+
+        ZPoint point;
+        try
+        {
+            point = crs.GetInverse(x, y);
+        }
+        catch (COMException)
+        {
+            throw new Mcp.ToolError("Точку не перевести в широту и долготу.");
+        }
+
+        if (point == null || !point.IsValid())
+            throw new Mcp.ToolError("Точку не перевести в широту и долготу.");
+        return (point.X, point.Y);
     }
 
     static HeatLayer Open(Zulu.IZulu zulu, JsonElement arguments)
